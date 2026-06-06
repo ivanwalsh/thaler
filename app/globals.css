@@ -1,0 +1,95 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --sidebar-width: 280px;
+  --playground-width: 320px;
+  --accent: #6366f1;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #3f3f46;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #52525b;
+}
+
+/* Code block base */
+pre {
+  overflow-x: auto;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+code {
+  font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', ui-monospace,
+    SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Syntax highlight tokens */
+.token-keyword   { color: #c792ea; }
+.token-string    { color: #c3e88d; }
+.token-number    { color: #f78c6c; }
+.token-comment   { color: #546e7a; font-style: italic; }
+.token-operator  { color: #89ddff; }
+.token-punctuation { color: #89ddff; }
+.token-property  { color: #82aaff; }
+.token-variable  { color: #f07178; }
+.token-function  { color: #82aaff; }
+.token-class     { color: #ffcb6b; }
+.token-url       { color: #c3e88d; text-decoration: underline; }
+.token-boolean   { color: #ff5370; }
+.token-null      { color: #ff5370; }
+
+/* Doc prose styles */
+.doc-prose h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #18181b;
+  margin-top: 2rem;
+  margin-bottom: 0.75rem;
+}
+.doc-prose p {
+  color: #52525b;
+  line-height: 1.7;
+  margin-bottom: 1rem;
+}
+.doc-prose code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8125rem;
+  background: #f4f4f5;
+  color: #6366f1;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+}
+.doc-prose strong {
+  font-weight: 600;
+  color: #27272a;
+}
+
+/* Nav item transition */
+.nav-item {
+  transition: background-color 0.12s ease, color 0.12s ease;
+}

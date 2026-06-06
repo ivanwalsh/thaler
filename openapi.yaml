@@ -1,0 +1,623 @@
+openapi: 3.0.3
+info:
+  title: Thaler API
+  version: 1.0.0
+  description: |
+    The Thaler API provides real-time and historical financial data for equities,
+    ETFs, cryptocurrencies, forex, indices, and macroeconomic indicators.
+
+    All endpoints require authentication via the `X-API-Key` header. Access to
+    individual endpoints depends on your subscription plan (Free, Pro, Enterprise).
+
+servers:
+  - url: https://api.thaler.io/v1
+    description: Production
+
+security:
+  - ApiKeyAuth: []
+
+tags:
+  - name: Quotes
+    description: Real-time and batch stock/asset quotes
+  - name: History
+    description: Historical OHLCV price data
+  - name: Search
+    description: Symbol and asset search
+  - name: Indices
+    description: Major market index data
+  - name: Forex
+    description: Foreign exchange rates
+  - name: Economy
+    description: Macroeconomic indicator data
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+
+  schemas:
+    Quote:
+      type: object
+      description: Real-time quote data for a single asset
+      properties:
+        symbol:
+          type: string
+          example: AAPL
+        name:
+          type: string
+          example: Apple Inc.
+        price:
+          type: number
+          format: float
+          example: 189.84
+        change:
+          type: number
+          format: float
+          example: 2.15
+        changePercent:
+          type: number
+          format: float
+          example: 1.14
+        volume:
+          type: integer
+          example: 54321098
+        marketCap:
+          type: integer
+          example: 2940000000000
+        open:
+          type: number
+          format: float
+          example: 187.69
+        high:
+          type: number
+          format: float
+          example: 190.12
+        low:
+          type: number
+          format: float
+          example: 187.21
+        previousClose:
+          type: number
+          format: float
+          example: 187.69
+        timestamp:
+          type: string
+          format: date-time
+          example: "2024-05-10T20:00:00Z"
+      required: [symbol, price, change, changePercent, volume, timestamp]
+
+    OHLCVBar:
+      type: object
+      description: OHLCV price bar for a single period
+      properties:
+        date:
+          type: string
+          format: date
+          example: "2024-05-10"
+        open:
+          type: number
+          format: float
+          example: 187.50
+        high:
+          type: number
+          format: float
+          example: 190.12
+        low:
+          type: number
+          format: float
+          example: 187.21
+        close:
+          type: number
+          format: float
+          example: 189.84
+        volume:
+          type: integer
+          example: 54321098
+      required: [date, open, high, low, close, volume]
+
+    SearchResult:
+      type: object
+      properties:
+        symbol:
+          type: string
+          example: AAPL
+        name:
+          type: string
+          example: Apple Inc.
+        type:
+          type: string
+          enum: [stock, etf, crypto, forex]
+          example: stock
+        exchange:
+          type: string
+          example: NASDAQ
+      required: [symbol, name, type, exchange]
+
+    Index:
+      type: object
+      properties:
+        symbol:
+          type: string
+          example: SPX
+        name:
+          type: string
+          example: S&P 500
+        value:
+          type: number
+          format: float
+          example: 5234.18
+        change:
+          type: number
+          format: float
+          example: 15.32
+        changePercent:
+          type: number
+          format: float
+          example: 0.29
+        timestamp:
+          type: string
+          format: date-time
+          example: "2024-05-10T20:00:00Z"
+      required: [symbol, name, value, change, changePercent, timestamp]
+
+    EconomicIndicator:
+      type: object
+      properties:
+        indicator:
+          type: string
+          example: gdp
+        value:
+          type: number
+          format: float
+          example: 2.8
+        date:
+          type: string
+          format: date
+          example: "2024-03-31"
+        unit:
+          type: string
+          example: "percent_change_annualized"
+      required: [indicator, value, date, unit]
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          example: unauthorized
+        message:
+          type: string
+          example: Invalid or missing API key
+        code:
+          type: integer
+          example: 401
+      required: [error, message, code]
+
+paths:
+  /quotes/{symbol}:
+    get:
+      operationId: getQuote
+      summary: Get real-time quote
+      description: |
+        Returns a real-time quote for the specified symbol. Data is refreshed
+        every 15 seconds during market hours.
+
+        Supports equities, ETFs, crypto, and forex pairs.
+      tags: [Quotes]
+      x-plan: free
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          description: Ticker symbol (e.g. AAPL, BTC-USD, EUR-USD)
+          schema:
+            type: string
+            example: AAPL
+        - name: fields
+          in: query
+          required: false
+          description: Comma-separated list of fields to return. Returns all fields if omitted.
+          schema:
+            type: array
+            items:
+              type: string
+              enum: [symbol, name, price, change, changePercent, volume, marketCap, open, high, low, previousClose, timestamp]
+            collectionFormat: csv
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: Successful quote response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Symbol not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /quotes/batch:
+    get:
+      operationId: getBatchQuotes
+      summary: Batch quotes
+      description: |
+        Returns real-time quotes for multiple symbols in a single request.
+        Up to 50 symbols can be requested per call.
+
+        This endpoint is available on the **Pro** plan and above.
+      tags: [Quotes]
+      x-plan: pro
+      parameters:
+        - name: symbols
+          in: query
+          required: true
+          description: Comma-separated list of ticker symbols (max 50)
+          schema:
+            type: string
+            example: AAPL,MSFT,GOOGL
+      responses:
+        '200':
+          description: Array of quote objects
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  quotes:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Quote'
+                  count:
+                    type: integer
+                    example: 3
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '402':
+          description: Plan limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /history/{symbol}:
+    get:
+      operationId: getPriceHistory
+      summary: Price history
+      description: |
+        Returns historical OHLCV (Open, High, Low, Close, Volume) price data
+        for the specified symbol.
+
+        Data availability depends on the interval selected. Intraday intervals
+        are available for the past 2 years; daily data goes back 20+ years.
+      tags: [History]
+      x-plan: free
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          description: Ticker symbol
+          schema:
+            type: string
+            example: AAPL
+        - name: interval
+          in: query
+          required: false
+          description: Time interval for each bar
+          schema:
+            type: string
+            enum: [1d, 1w, 1m, 3m, 1y, 5y]
+            default: 1m
+        - name: from
+          in: query
+          required: false
+          description: Start date (ISO 8601 format)
+          schema:
+            type: string
+            format: date
+            example: "2024-01-01"
+        - name: to
+          in: query
+          required: false
+          description: End date (ISO 8601 format)
+          schema:
+            type: string
+            format: date
+            example: "2024-05-10"
+      responses:
+        '200':
+          description: Historical price data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  symbol:
+                    type: string
+                    example: AAPL
+                  interval:
+                    type: string
+                    example: 1m
+                  from:
+                    type: string
+                    format: date
+                    example: "2024-04-10"
+                  to:
+                    type: string
+                    format: date
+                    example: "2024-05-10"
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OHLCVBar'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /search:
+    get:
+      operationId: searchSymbols
+      summary: Symbol search
+      description: |
+        Search for symbols by name or ticker. Returns matching equities, ETFs,
+        cryptocurrencies, and forex pairs.
+      tags: [Search]
+      x-plan: free
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Search query (ticker or company name)
+          schema:
+            type: string
+            example: Apple
+        - name: type
+          in: query
+          required: false
+          description: Filter results by asset type
+          schema:
+            type: string
+            enum: [stock, etf, crypto, forex]
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of results to return (1–50)
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 50
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SearchResult'
+                  total:
+                    type: integer
+                    example: 4
+                  query:
+                    type: string
+                    example: Apple
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /indices:
+    get:
+      operationId: listIndices
+      summary: List major indices
+      description: |
+        Returns current values and daily change for all major market indices
+        tracked by Thaler, including US, European, and Asian indices.
+      tags: [Indices]
+      x-plan: free
+      parameters: []
+      responses:
+        '200':
+          description: List of indices
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  indices:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Index'
+                  count:
+                    type: integer
+                    example: 12
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /indices/{symbol}:
+    get:
+      operationId: getIndex
+      summary: Get specific index
+      description: |
+        Returns detailed data for a single market index by symbol.
+        Supported symbols include SPX, DJI, IXIC, FTSE, DAX, N225, HSI.
+      tags: [Indices]
+      x-plan: free
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          description: Index symbol (e.g. SPX, DJI, IXIC)
+          schema:
+            type: string
+            example: SPX
+      responses:
+        '200':
+          description: Index data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Index'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Index not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /forex/rates:
+    get:
+      operationId: getForexRates
+      summary: Exchange rates
+      description: |
+        Returns foreign exchange rates relative to a base currency.
+        Rates are updated every 60 seconds.
+
+        This endpoint is available on the **Pro** plan and above.
+      tags: [Forex]
+      x-plan: pro
+      parameters:
+        - name: base
+          in: query
+          required: false
+          description: Base currency code (ISO 4217)
+          schema:
+            type: string
+            default: USD
+            example: USD
+        - name: symbols
+          in: query
+          required: false
+          description: Comma-separated list of target currency codes. Returns all currencies if omitted.
+          schema:
+            type: string
+            example: EUR,GBP,JPY,CAD
+      responses:
+        '200':
+          description: Exchange rate data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  base:
+                    type: string
+                    example: USD
+                  timestamp:
+                    type: string
+                    format: date-time
+                    example: "2024-05-10T20:00:00Z"
+                  rates:
+                    type: object
+                    additionalProperties:
+                      type: number
+                    example:
+                      EUR: 0.9234
+                      GBP: 0.7891
+                      JPY: 154.32
+                      CAD: 1.3612
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '402':
+          description: Plan limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /economy/indicators:
+    get:
+      operationId: getEconomicIndicators
+      summary: Economic indicators
+      description: |
+        Returns macroeconomic indicator data for a specified country.
+        Available indicators include GDP growth, inflation, unemployment rate,
+        and central bank interest rates.
+
+        This endpoint is available on the **Enterprise** plan only.
+      tags: [Economy]
+      x-plan: enterprise
+      parameters:
+        - name: country
+          in: query
+          required: false
+          description: ISO 3166-1 alpha-2 country code
+          schema:
+            type: string
+            default: US
+            example: US
+        - name: indicators
+          in: query
+          required: false
+          description: Array of indicator names to retrieve
+          schema:
+            type: array
+            items:
+              type: string
+              enum: [gdp, inflation, unemployment, interest_rate]
+          style: form
+          explode: true
+      responses:
+        '200':
+          description: Economic indicator data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  country:
+                    type: string
+                    example: US
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EconomicIndicator'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '402':
+          description: Plan limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
